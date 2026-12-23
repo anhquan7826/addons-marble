@@ -20,6 +20,15 @@ sudo apt install build-essential curl tar coreutils meson ninja-build valgrind l
 
 `build-essential` provides `make`, `gcc`, `ar`, `strip`, and `ranlib`.
 
+### Fedora
+
+```sh
+sudo dnf install make gcc binutils curl tar gzip coreutils \
+	meson ninja-build cmake pkgconf-pkg-config valgrind json-c-devel
+```
+
+`binutils` provides `ar`, `strip`, and `ranlib`.
+
 ## Build and install
 
 ```
@@ -29,7 +38,7 @@ sudo make install
 
 ## Note
 
-All features should work properly after installing. For cellular, additional packages also need to be installed:
+Cellular support has additional dependencies:
 
 ### Debian
 
@@ -44,6 +53,23 @@ apt-get install \
 	rmtfs \
 	tqftpserv
 ```
+
+### Fedora
+
+```sh
+sudo dnf install libqmi-utils ModemManager qrtr rmtfs tqftpserv
+```
+
+Fedora's `qrtr` provides the `qrtr-tools` utilities. Current Fedora releases no
+longer ship a separate `pd-mapper` daemon; use the Marble kernel's
+`qcom_pd_mapper` driver instead.
+
+The standard Fedora repositories do not provide
+[`81voltd`](https://gitlab.nura.eco/modem/81voltd) or
+[`qcom-phone-utils`](https://salsa.debian.org/DebianOnMobile-team/qcom-phone-utils).
+Build or package `81voltd` separately if you need IMS/VoLTE support.
+`qcom-phone-utils` includes Debian-specific boot and initramfs hooks as well as
+modem setup scripts; the Fedora packages above do not replace those scripts.
 
 ## Credit
 
