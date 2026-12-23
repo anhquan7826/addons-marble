@@ -34,7 +34,7 @@ $(SOURCE_TARBALL):
 		"$(HEXAGONRPC_URL)" \
 		--output "$(SOURCE_TARBALL).tmp"
 	@printf '%s  %s\n' "$(HEXAGONRPC_SHA256)" "$(SOURCE_TARBALL).tmp" | sha256sum --check --status || { \
-		$(call log,"Source checksum verification failed"); \
+		printf '%s\n' 'Source checksum verification failed' >&2; \
 		rm -f "$(SOURCE_TARBALL).tmp"; \
 		exit 1; \
 	}
