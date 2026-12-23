@@ -97,6 +97,10 @@ install: build
 	@DESTDIR="$(DESTDIR)" ninja -C "$(MESON_BUILD_DIR)" install
 	install -d "$(DESTDIR)/usr/lib/systemd/system/multi-user.target.wants"
 	ln -sfn "../hexagonrpcd-sdsp.service" "$(DESTDIR)/usr/lib/systemd/system/multi-user.target.wants/hexagonrpcd-sdsp.service"
+	install -Dm644 "$(CURDIR)/hexagonrpc.sysusers" "$(DESTDIR)/usr/lib/sysusers.d/hexagonrpc.conf"
+	@if [ -z "$(DESTDIR)" ] && command -v systemd-sysusers >/dev/null 2>&1; then \
+		systemd-sysusers /usr/lib/sysusers.d/hexagonrpc.conf; \
+	fi
 	install -Dm644 "$(CURDIR)/10-fastrpc.rules" "$(DESTDIR)/usr/lib/udev/rules.d/10-fastrpc.rules"
 	install -Dm644 "$(CURDIR)/81-libssc-xiaomi-marble.rules" "$(DESTDIR)/usr/lib/udev/rules.d/81-libssc-xiaomi-marble.rules"
 	install -Dm644 "$(CURDIR)/hexagonrpcd-sdsp-marble.conf" "$(DESTDIR)/usr/lib/systemd/system/hexagonrpcd-sdsp.service.d/50-marble.conf"
@@ -110,6 +114,7 @@ uninstall:
 		done < "$(MESON_BUILD_DIR)/install_manifest.txt"; \
 	fi
 	rm -f "$(DESTDIR)/usr/lib/systemd/system/multi-user.target.wants/hexagonrpcd-sdsp.service"
+	rm -f "$(DESTDIR)/usr/lib/sysusers.d/hexagonrpc.conf"
 	rm -f "$(DESTDIR)/usr/lib/udev/rules.d/10-fastrpc.rules"
 	rm -f "$(DESTDIR)/usr/lib/udev/rules.d/81-libssc-xiaomi-marble.rules"
 	rm -f "$(DESTDIR)/usr/lib/systemd/system/hexagonrpcd-sdsp.service.d/50-marble.conf"
