@@ -15,7 +15,7 @@ install:
 	install -Dm755 "$(CURDIR)"/50-marble-display-on.sh "$(DESTDIR)"/usr/share/mkinitfs/hooks/50-marble-display-on.sh
 	install -Dm755 "$(BUILDDIR)/marble-touchboost" "$(DESTDIR)"/usr/libexec/marble-touchboost
 	install -Dm644 "$(CURDIR)"/marble-touchboost.service "$(DESTDIR)"/usr/lib/systemd/system/marble-touchboost.service
-	sudo ln -s ../marble-touchboost.service "$(DESTDIR)"/usr/lib/systemd/system/multi-user.target.wants/marble-touchboost.service
+	ln -s ../marble-touchboost.service "$(DESTDIR)"/usr/lib/systemd/system/multi-user.target.wants/marble-touchboost.service
 
 uninstall:
 	@echo "Uninstalling display tweaks"
