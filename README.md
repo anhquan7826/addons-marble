@@ -8,14 +8,30 @@ Additional files for Linux distribution running on Xiaomi POCO F5 / Redmi Note 1
 
 These packages should be present in order to build.
 ```
-make curl tar sha256sum meson ninja gcc ar strip ranlib valgrind json-c
+make curl tar sha256sum meson ninja gcc ar strip ranlib valgrind json-c pkg-config protoc protoc-gen-c python3 bzip2 g-ir-scanner
+```
+
+The sensor tweak also builds [libssc](https://codeberg.org/DylanVanAssche/libssc)
+and iio-sensor-proxy with libssc support, which need glib >= 2.76, gudev,
+polkit, libqmi >= 1.33.4 (with QRTR support) and protobuf-c development files.
+Build them on the target distro itself (on the phone or in its chroot).
+
+### Arch Linux ARM
+
+```sh
+sudo pacman -S --needed base-devel curl bzip2 meson ninja pkgconf python valgrind json-c \
+	gobject-introspection glib2 glib2-devel libgudev polkit libqmi protobuf protobuf-c
 ```
 
 ### Debian
 
+Debian 13 (trixie) or newer is required; bookworm's glib and libqmi are too old.
+
 ```sh
 sudo apt update
-sudo apt install build-essential curl tar coreutils meson ninja-build valgrind libjson-c-dev
+sudo apt install build-essential curl tar bzip2 coreutils meson ninja-build valgrind libjson-c-dev \
+	pkg-config python3 gobject-introspection libglib2.0-dev libgudev-1.0-dev libpolkit-gobject-1-dev \
+	libqmi-glib-dev libprotobuf-c-dev protobuf-c-compiler protobuf-compiler
 ```
 
 `build-essential` provides `make`, `gcc`, `ar`, `strip`, and `ranlib`.
@@ -23,11 +39,24 @@ sudo apt install build-essential curl tar coreutils meson ninja-build valgrind l
 ### Fedora
 
 ```sh
-sudo dnf install make gcc binutils curl tar gzip coreutils \
-	meson ninja-build cmake pkgconf-pkg-config valgrind json-c-devel
+sudo dnf install make gcc binutils curl tar gzip bzip2 coreutils \
+	meson ninja-build cmake pkgconf-pkg-config valgrind json-c-devel gobject-introspection-devel \
+	python3 glib2-devel libgudev-devel polkit-devel libqmi-devel \
+	protobuf-c-devel protobuf-c-compiler protobuf-compiler
 ```
 
 `binutils` provides `ar`, `strip`, and `ranlib`.
+
+### Replacing the distro iio-sensor-proxy
+
+`make install` refuses to overwrite a packaged iio-sensor-proxy, because distro
+packages are built without libssc. Remove it first:
+
+```sh
+sudo pacman -Rdd iio-sensor-proxy          # Arch; also add `IgnorePkg = iio-sensor-proxy` to /etc/pacman.conf
+sudo dpkg -r --force-depends iio-sensor-proxy  # Debian
+sudo rpm -e --nodeps iio-sensor-proxy      # Fedora
+```
 
 ## Build and install
 
