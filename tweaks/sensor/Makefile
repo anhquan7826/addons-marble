@@ -19,7 +19,7 @@ LIBSSC_BUILD_DIR   := $(LIBSSC_ROOT)/meson-build
 LIBSSC_TARBALL     := $(LIBSSC_ROOT)/libssc.tar.gz
 
 ISP_VERSION        := 3.9
-ISP_SHA256         := 19a4ae99b1b8af603fc789841025f9747bf445418d69ec7389e75adb6c8186bf
+ISP_SHA256         := af5edd307dcfa52dc3a242d13b7cc756e90a71640caf332efbad960e21649ae4
 ISP_URL            := https://gitlab.freedesktop.org/hadess/iio-sensor-proxy/-/archive/$(ISP_VERSION)/iio-sensor-proxy-$(ISP_VERSION).tar.gz
 ISP_ROOT           := $(CURDIR)/.work/iio-sensor-proxy-$(ISP_VERSION)
 ISP_SRC_DIR        := $(ISP_ROOT)/src
