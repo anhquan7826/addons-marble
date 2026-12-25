@@ -1,7 +1,7 @@
 FIRMWARES := generic hexagonfs marble
 FIRMWARES_DIR := firmware
 
-TWEAKS := audio display graphics sensor storage performance misc
+TWEAKS := audio display graphics sensor storage performance misc abslot
 TWEAKS_DIR := tweaks
 
 DESTDIR ?=

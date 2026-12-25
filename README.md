@@ -106,6 +106,24 @@ storage before leaving host mode. Use the normal boot entry if the initramfs
 debug gadget already owns the controller. This script does not start the debug
 shell. USB-C cable or role negotiation can override the requested role.
 
+## Switch the A/B slot from Linux
+
+`make install` installs `marble-abslot`, which changes the slot that the stock
+bootloader boots. It performs the same steps as `fastboot set_active`, the
+Android boot control HAL used by TWRP/OrangeFox, and U-Boot's `abslot`
+command: it updates the slot attributes and type GUIDs in both GPT copies of
+every UFS LUN and switches the UFS boot LU (through `/dev/bsg/ufs-bsg0`).
+
+```sh
+marble-abslot status
+sudo marble-abslot set_active other   # or a / b
+sudo reboot
+```
+
+The new slot starts with 7 boot attempts and is not marked successful. Android
+marks it successful after it boots. Run `sudo marble-abslot mark_successful`
+if the slot boots Linux and U-Boot does not already do it.
+
 ## Note
 
 Cellular support has additional dependencies:
