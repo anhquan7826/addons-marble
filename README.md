@@ -65,6 +65,47 @@ make build
 sudo make install
 ```
 
+## Switch USB roles while Linux is running
+
+Peripheral mode with RNDIS and DHCP requires a running systemd and the
+following packages:
+
+**Debian:**
+
+```sh
+sudo apt update
+sudo apt install dnsmasq-base iproute2 util-linux mount
+```
+
+**Arch Linux ARM:**
+
+```sh
+sudo pacman -S --needed dnsmasq iproute2 util-linux
+```
+
+On Fedora, the package that provides `ip` is named `iproute`. The script starts
+its own DHCP instance; do not enable the distribution's dnsmasq service for
+this. From the addons directory on the phone, run
+[`usb-role-switch.sh`](./usb-role-switch.sh) from the Linux console or over
+Wi-Fi SSH:
+
+```sh
+sh ./usb-role-switch.sh status
+sudo sh ./usb-role-switch.sh peripheral  # Device mode with RNDIS and DHCP
+sudo sh ./usb-role-switch.sh otg         # Stop DHCP, disconnect RNDIS, and switch to host
+```
+
+In peripheral mode, the phone is at `172.16.42.1` and the connected computer
+can obtain an address from `172.16.42.10` to `172.16.42.50` using DHCP on its
+RNDIS adapter. This is a local USB link, not Internet sharing: it provides no
+default gateway or DNS. DHCP logs are available with
+`journalctl -u marble-usb-dhcp.service`.
+
+Changing roles can disconnect USB sessions and attached devices. Unmount USB
+storage before leaving host mode. Use the normal boot entry if the initramfs
+debug gadget already owns the controller. This script does not start the debug
+shell. USB-C cable or role negotiation can override the requested role.
+
 ## Note
 
 Cellular support has additional dependencies:
