@@ -1,0 +1,7 @@
+*.tar.*
+*~
+.DS_Store
+marble-touchboost
+/*.deb
+.build
+.work
