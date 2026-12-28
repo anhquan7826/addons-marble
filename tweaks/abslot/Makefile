@@ -1,5 +1,6 @@
 DESTDIR ?=
 BUILDDIR := "$(CURDIR)/.build"
+CFLAGS ?= -O2
 
 .PHONY: all clean build install uninstall
 
@@ -8,7 +9,7 @@ all: install
 build:
 	@echo "Building A/B slot tool"
 	mkdir -p "$(BUILDDIR)"
-	gcc -Wall -Wextra -O2 -o "$(BUILDDIR)/marble-abslot" "$(CURDIR)"/marble-abslot.c
+	$(CC) $(CFLAGS) -Wall -Wextra -std=gnu11 -o "$(BUILDDIR)/marble-abslot" "$(CURDIR)"/marble-abslot.c
 
 install:
 	@echo "Installing A/B slot tool"
