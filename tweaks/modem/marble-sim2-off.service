@@ -1,0 +1,18 @@
+[Unit]
+Description=Xiaomi Marble SIM slot 2 power policy
+Requires=rmtfs.service
+After=rmtfs.service
+Before=msm-modem-uim-selection.service ModemManager.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/usr/libexec/marble-sim2-off
+Restart=on-failure
+RestartMode=direct
+RestartSec=3
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target
+RequiredBy=msm-modem-uim-selection.service ModemManager.service
