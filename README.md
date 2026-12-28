@@ -29,7 +29,7 @@ Matching addons folder for Halhadus's `linux-xiaomi-marble` kernel (`sm7475`, 7.
 In addition to the dependencies listed in `addons-marble/README.md`:
 
 - **Arch Linux ARM**: `sudo pacman -S --needed m4 alsa-utils` (provides `m4` and `alsatplg` to compile `SM7475-Xiaomi-Marble-tplg.bin`)
-- **Optional**: `sscregistrygen` — if present, `firmware/hexagonfs` regenerates `sm7475/Xiaomi/marble/sensors/registry` via `sensor-registry.py`; otherwise it uses the pre-generated registry already in the folder.
+- The firmware build uses `sscregistrygen` from `PATH` if available. Otherwise, it downloads and verifies the upstream source and builds a native executable in `firmware/.build` using the host's C compiler and JSON-C. On Arch, install them with `sudo pacman -S --needed gcc json-c`. The build does not download Alpine packages or use musl.
 
 ## Build and install
 
