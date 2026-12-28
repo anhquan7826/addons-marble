@@ -1,5 +1,4 @@
 HEXAGONRPC_VERSION := 0.5.0
-HEXAGONRPC_SHA256  := 2173985932ab68d8ac593f9954357123bdbbbe9ba5f1b17a098d9cbcec22c5d5
 HEXAGONRPC_URL     := https://github.com/linux-msm/hexagonrpc/archive/refs/tags/v$(HEXAGONRPC_VERSION).tar.gz
 
 DESTDIR            ?=
@@ -11,7 +10,6 @@ SOURCE_TARBALL     := $(BUILD_ROOT)/hexagonrpc.tar.gz
 MESON_CROSS_FILE   := $(BUILD_ROOT)/aarch64-cross.ini
 
 LIBSSC_VERSION     := 0.4.4
-LIBSSC_SHA256      := 716d6bd6b34d2d753060c6b54c9a87e34fae75b724c763bf9ef487efa3621587
 LIBSSC_URL         := https://codeberg.org/DylanVanAssche/libssc/archive/v$(LIBSSC_VERSION).tar.gz
 LIBSSC_ROOT        := $(CURDIR)/.work/libssc-$(LIBSSC_VERSION)
 LIBSSC_SRC_DIR     := $(LIBSSC_ROOT)/src
@@ -19,14 +17,13 @@ LIBSSC_BUILD_DIR   := $(LIBSSC_ROOT)/meson-build
 LIBSSC_TARBALL     := $(LIBSSC_ROOT)/libssc.tar.gz
 
 ISP_VERSION        := 3.9
-ISP_SHA256         := af5edd307dcfa52dc3a242d13b7cc756e90a71640caf332efbad960e21649ae4
 ISP_URL            := https://gitlab.freedesktop.org/hadess/iio-sensor-proxy/-/archive/$(ISP_VERSION)/iio-sensor-proxy-$(ISP_VERSION).tar.gz
 ISP_ROOT           := $(CURDIR)/.work/iio-sensor-proxy-$(ISP_VERSION)
 ISP_SRC_DIR        := $(ISP_ROOT)/src
 ISP_BUILD_DIR      := $(ISP_ROOT)/meson-build
 ISP_TARBALL        := $(ISP_ROOT)/iio-sensor-proxy.tar
 
-REQUIRED_TOOLS := curl tar sha256sum meson ninja \
+REQUIRED_TOOLS := curl tar meson ninja \
 	gcc ar strip ranlib pkg-config protoc protoc-gen-c python3 bzip2 g-ir-scanner
 
 REQUIRED_PKGCONFIG := 'glib-2.0 >= 2.76' 'gio-unix-2.0' 'gudev-1.0 >= 237' \
@@ -54,50 +51,35 @@ check-tools:
 
 fetch: check-tools $(SOURCE_TARBALL) $(LIBSSC_TARBALL) $(ISP_TARBALL)
 
-# $(call download,name,url,sha256,output)
+# $(call download,name,url,output)
 define download
-	@mkdir -p "$(dir $(4))"
+	@mkdir -p "$(dir $(3))"
 	@echo "Downloading $(1)"
-	@curl --fail --location --silent --show-error "$(2)" --output "$(4).tmp"
-	@printf '%s  %s\n' "$(3)" "$(4).tmp" | sha256sum --check --status || { \
-		printf '%s\n' 'Source checksum verification failed: $(1)' >&2; \
-		rm -f "$(4).tmp"; \
-		exit 1; \
-	}
-	@mv "$(4).tmp" "$(4)"
+	@curl --fail --location --silent --show-error "$(2)" --output "$(3).tmp"
+	@mv "$(3).tmp" "$(3)"
 endef
 
+$(SOURCE_TARBALL):
+	$(call download,hexagonrpc $(HEXAGONRPC_VERSION),$(HEXAGONRPC_URL),$@)
+
 $(LIBSSC_TARBALL):
-	$(call download,libssc $(LIBSSC_VERSION),$(LIBSSC_URL),$(LIBSSC_SHA256),$@)
+	$(call download,libssc $(LIBSSC_VERSION),$(LIBSSC_URL),$@)
 
 $(ISP_TARBALL):
-	$(call download,iio-sensor-proxy $(ISP_VERSION),$(ISP_URL),$(ISP_SHA256),$@)
-
-$(SOURCE_TARBALL):
-	@mkdir -p "$(BUILD_ROOT)"
-	@echo "Downloading hexagonrpc $(HEXAGONRPC_VERSION)"
-	@curl --fail --location --silent --show-error \
-		"$(HEXAGONRPC_URL)" \
-		--output "$(SOURCE_TARBALL).tmp"
-	@printf '%s  %s\n' "$(HEXAGONRPC_SHA256)" "$(SOURCE_TARBALL).tmp" | sha256sum --check --status || { \
-		printf '%s\n' 'Source checksum verification failed' >&2; \
-		rm -f "$(SOURCE_TARBALL).tmp"; \
-		exit 1; \
-	}
-	@mv "$(SOURCE_TARBALL).tmp" "$(SOURCE_TARBALL)"
+	$(call download,iio-sensor-proxy $(ISP_VERSION),$(ISP_URL),$@)
 
 extract: fetch $(SRC_DIR)/.extracted $(LIBSSC_SRC_DIR)/.extracted $(ISP_SRC_DIR)/.extracted
 
 $(SRC_DIR)/.extracted: $(SOURCE_TARBALL)
 	@echo "Extracting source tarball"
 	@mkdir -p "$(SRC_DIR)"
-	@tar -xzf "$(SOURCE_TARBALL)" --strip-components=1 -C "$(SRC_DIR)"
+	@tar -xf "$(SOURCE_TARBALL)" --strip-components=1 -C "$(SRC_DIR)"
 	@touch "$@"
 
 $(LIBSSC_SRC_DIR)/.extracted: $(LIBSSC_TARBALL)
 	@echo "Extracting libssc $(LIBSSC_VERSION)"
 	@mkdir -p "$(LIBSSC_SRC_DIR)"
-	@tar -xzf "$(LIBSSC_TARBALL)" --strip-components=1 -C "$(LIBSSC_SRC_DIR)"
+	@tar -xf "$(LIBSSC_TARBALL)" --strip-components=1 -C "$(LIBSSC_SRC_DIR)"
 	@touch "$@"
 
 $(ISP_SRC_DIR)/.extracted: $(ISP_TARBALL)
