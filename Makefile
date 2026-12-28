@@ -1,4 +1,3 @@
-FIRMWARES := generic hexagonfs marble
 FIRMWARES_DIR := firmware
 
 TWEAKS := audio display graphics haptics sensor storage performance misc abslot
@@ -7,7 +6,7 @@ TWEAKS_DIR := tweaks
 DESTDIR ?=
 CROSS_COMPILE ?=
 
-SUBDIRS := $(addprefix $(FIRMWARES_DIR)/,$(FIRMWARES)) \
+SUBDIRS := $(FIRMWARES_DIR) \
 	$(addprefix $(TWEAKS_DIR)/,$(TWEAKS))
 
 .PHONY: build install uninstall clean
