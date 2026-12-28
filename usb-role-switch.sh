@@ -68,10 +68,18 @@ unbind_gadget() {
     fi
 }
 
+load_module() {
+    modprobe "$1" || fail "could not load kernel module $1"
+}
+
+# $1 is the gadget function module the selected mode needs.
 setup_configfs() {
     if ! mountpoint -q "$configfs"; then
         mount -t configfs configfs "$configfs" || fail "could not mount configfs"
     fi
+    # libcomposite provides configfs/usb_gadget when gadget support is built as modules.
+    load_module libcomposite
+    load_module "$1"
     [ -d "$configfs/usb_gadget" ] || fail "configfs USB gadget support is unavailable"
 }
 
@@ -90,8 +98,22 @@ find_udc() {
     done
 }
 
+# Gadgets left behind by earlier boot stages (e.g. the initramfs debug gadget) keep
+# the controller after switch_root and make binding fail with EBUSY.
+release_udc() {
+    keep=$1
+    for other in "$configfs"/usb_gadget/*; do
+        [ -d "$other" ] && [ "$other" != "$keep" ] || continue
+        bound=$(cat "$other/UDC") || fail "could not read $other/UDC"
+        [ "$bound" = "$udc" ] || continue
+        printf 'usb-role: releasing %s from gadget %s\n' "$udc" "${other##*/}" >&2
+        unbind_gadget "$other"
+    done
+}
+
 setup_rndis() {
     find_udc
+    release_udc "$gadget"
 
     mkdir -p "$gadget" || fail "could not create the RNDIS gadget"
     bound=$(cat "$gadget/UDC") || fail "could not read $gadget/UDC"
@@ -204,6 +226,7 @@ shutdown_mtp() {
 
 setup_mtp() {
     find_udc
+    release_udc "$mtp_gadget"
     mkdir -p "$mtp_gadget/strings/0x409" "$mtp_config/strings/0x409" "$mtp_function_dir" ||
         fail "could not create the MTP gadget"
     bound=$(cat "$mtp_gadget/UDC") || fail "could not read $mtp_gadget/UDC"
@@ -314,7 +337,8 @@ fi
         command -v systemd-run >/dev/null || fail "systemd-run is required to manage the MTP responder"
         systemctl show --property=Version --value >/dev/null || fail "systemd is required to manage MTP"
         resolve_mtp_storage
-        setup_configfs
+        command -v modprobe >/dev/null || fail "install kmod to load USB gadget modules"
+        setup_configfs usb_f_fs
         stop_dhcp
         if [ -d "$gadget" ]; then
             unbind_gadget "$gadget"
@@ -327,8 +351,9 @@ fi
         command -v ip >/dev/null || fail "install iproute2 for RNDIS networking"
         command -v systemd-run >/dev/null || fail "systemd-run is required to manage RNDIS DHCP"
         systemctl show --property=Version --value >/dev/null || fail "systemd is required to manage RNDIS DHCP"
+        command -v modprobe >/dev/null || fail "install kmod to load USB gadget modules"
 
-        setup_configfs
+        setup_configfs usb_f_rndis
         shutdown_mtp
         stop_dhcp
         set_role

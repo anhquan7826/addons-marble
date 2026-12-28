@@ -3,6 +3,9 @@ BUILDDIR := .build
 SRCDIR := usr
 # Wi-Fi firmware comes from the distribution's linux-firmware package.
 _vendor_ath11k := $(SRCDIR)/lib/firmware/ath11k
+# linux-firmware's WCN6855 amss.bin 3.6510.45+ times out in MHI SBL on marble, so
+# $(SRCDIR)/lib/firmware/updates/ath11k ships the 3.6510.41 build (linux-firmware
+# 20261124, as used by postmarketOS), which takes priority over linux-firmware.
 
 _topology_commit=592149f12d1606ba905f4a70dfa4d436c3aac160
 _voice_commit=8016413cda4f8acf340754ce3d09251fa37e12da
