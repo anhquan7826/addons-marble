@@ -1,6 +1,6 @@
 FIRMWARES_DIR := firmware
 
-TWEAKS := audio display graphics haptics sensor storage performance misc abslot
+TWEAKS := abslot audio display haptics misc modem sensor
 TWEAKS_DIR := tweaks
 
 DESTDIR ?=
