@@ -1,40 +1,32 @@
-FIRMWARES_DIR := firmware
-
 TWEAKS := abslot audio display haptics misc modem sensor
 TWEAKS_DIR := tweaks
 
 DESTDIR ?=
-CROSS_COMPILE ?=
 
-SUBDIRS := $(FIRMWARES_DIR) \
-	$(addprefix $(TWEAKS_DIR)/,$(TWEAKS))
+SUBDIRS := $(addprefix $(TWEAKS_DIR)/,$(TWEAKS))
 
 .PHONY: build install uninstall clean
 
 build:
 	@set -e; for dir in $(SUBDIRS); do \
 		$(MAKE) -C "$$dir" build \
-			CROSS_COMPILE="$(CROSS_COMPILE)" \
 			DESTDIR="$(DESTDIR)"; \
 	done
 
 install:
 	@set -e; for dir in $(SUBDIRS); do \
 		$(MAKE) -C "$$dir" install \
-			CROSS_COMPILE="$(CROSS_COMPILE)" \
 			DESTDIR="$(DESTDIR)"; \
 	done
 
 uninstall:
 	@set -e; for dir in $(SUBDIRS); do \
 		$(MAKE) -C "$$dir" uninstall \
-			CROSS_COMPILE="$(CROSS_COMPILE)" \
 			DESTDIR="$(DESTDIR)"; \
 	done
 
 clean:
 	@set -e; for dir in $(SUBDIRS); do \
 		$(MAKE) -C "$$dir" clean \
-			CROSS_COMPILE="$(CROSS_COMPILE)" \
 			DESTDIR="$(DESTDIR)"; \
 	done
