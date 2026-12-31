@@ -333,7 +333,7 @@ fi
 
     if [ "$mode" = mtp ]; then
         umtprd=$(command -v umtprd) ||
-            fail "install the Marble addons to provide the MTP responder"
+            fail "install umtp-responder to provide the MTP responder"
         command -v systemd-run >/dev/null || fail "systemd-run is required to manage the MTP responder"
         systemctl show --property=Version --value >/dev/null || fail "systemd is required to manage MTP"
         resolve_mtp_storage

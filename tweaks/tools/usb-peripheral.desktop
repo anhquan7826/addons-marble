@@ -1,0 +1,15 @@
+[Desktop Entry]
+Categories=Utility
+Comment=
+Exec=pkexec /usr/bin/marble-usb-role peripheral
+Icon=network-connect
+Name=Switch USB to Peripheral
+NoDisplay=false
+Path=
+PrefersNonDefaultGPU=false
+StartupNotify=true
+Terminal=false
+TerminalOptions=
+Type=Application
+X-KDE-SubstituteUID=false
+X-KDE-Username=
