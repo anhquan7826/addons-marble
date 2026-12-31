@@ -4,7 +4,7 @@ CFLAGS ?= -O2
 
 .PHONY: all clean build install uninstall
 
-all: install
+all: build install
 
 build:
 	@echo "Building additional tools"

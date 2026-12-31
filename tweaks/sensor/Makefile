@@ -1,43 +1,9 @@
-DESTDIR            ?=
+DESTDIR ?=
+BUILDDIR := "$(CURDIR)/.build"
 
-include build-versions.mk
+.PHONY: all clean build install uninstall
 
-HEXAGONRPC_VERSION             := $(HEXAGONRPC_DEFAULT_VERSION)
-HEXAGON_RPC_BUILD_ROOT         := $(CURDIR)/.work/hexagonrpc-$(HEXAGONRPC_VERSION)
-HEXAGON_RPC_MESON_BUILD_DIR    := $(HEXAGON_RPC_BUILD_ROOT)/meson-build
-
-LIBSSC_VERSION     := $(LIBSSC_DEFAULT_VERSION)
-LIBSSC_ROOT        := $(CURDIR)/.work/libssc-$(LIBSSC_VERSION)
-LIBSSC_BUILD_DIR   := $(LIBSSC_ROOT)/meson-build
-
-ISP_VERSION        := $(ISP_DEFAULT_VERSION)
-ISP_ROOT           := $(CURDIR)/.work/iio-sensor-proxy-$(ISP_VERSION)
-ISP_BUILD_DIR      := $(ISP_ROOT)/meson-build
-
-export HEXAGONRPC_VERSION HEXAGON_RPC_BUILD_ROOT LIBSSC_VERSION LIBSSC_ROOT ISP_VERSION ISP_ROOT
-
-SENSH_VERSION      := 2.0.0
-SENSH_URL          := https://gitlab.com/flamingradian/sensh/-/archive/v$(SENSH_VERSION)/sensh-v$(SENSH_VERSION).tar.gz
-SENSH_SHA512       := e6b6eb299c8e44a704dc62afad4d2067d058a3f3dfa26d94cdf021587b4115f75567104c64939de93cad70a21f0d8fd62aae2d6ab2419452bafb4c7f4bda4558
-SENSH_ROOT         := $(CURDIR)/.work/sensh-$(SENSH_VERSION)
-SENSH_TARBALL      := $(SENSH_ROOT)/sensh.tar.gz
-SENSH_SRC          := $(SENSH_ROOT)/sscregistrygen.c
-SENSH_BINARY       := $(SENSH_ROOT)/sscregistrygen
-SENSH_INPUT_DIR    := $(CURDIR)/sensor_configs
-SENSH_SENSOR_PATH  := /usr/share/qcom/sm7475/Xiaomi/marble/sensors
-SENSH_REGISTRY_DIR := $(SENSH_ROOT)/registry
-
-ifeq ($(shell command -v sscregistrygen),)
-SENSH_GENERATOR_DEP := $(SENSH_BINARY)
-SENSH_GENERATOR     := $(SENSH_BINARY)
-else
-SENSH_GENERATOR     := sscregistrygen
-endif
-
-.PHONY: all clean build install fetch extract uninstall \
-	build-hexagonrpc build-libssc build-iio-sensor-proxy build-sensor-registry check-iio-sensor-proxy-conflict
-
-all: build
+all: build install
 
 fetch:
 	@bash "$(CURDIR)/build-hexagonrpc.sh" --fetch
