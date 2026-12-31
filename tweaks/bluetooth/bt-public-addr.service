@@ -1,0 +1,13 @@
+[Unit]
+Description=Set public Bluetooth address for hci0
+Wants=sys-subsystem-bluetooth-devices-hci0.device
+After=sys-subsystem-bluetooth-devices-hci0.device
+Before=bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/bt-set-public-addr XX:XX:XX:XX:XX:XX
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
