@@ -1,4 +1,4 @@
-TWEAKS := abslot audio display haptics misc modem sensor
+TWEAKS := audio bluetooth display haptics misc modem network sensor tools
 TWEAKS_DIR := tweaks
 
 DESTDIR ?=

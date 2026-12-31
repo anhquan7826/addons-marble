@@ -15,8 +15,8 @@ Matching addons folder for Halhadus's `linux-xiaomi-marble` kernel (`sm7475`, 7.
 - `vpu20_4v.mbn` moved from `/lib/firmware/qcom/vpu/` to `/lib/firmware/qcom/sm7475/xiaomi/marble/vpu20_4v.mbn`
 - `a730_zap.mbn`, `ipa_fws.*`, `modem.*`, `modemr.jsn`, `modem_pr/`, `adspr.jsn`, `adspua.jsn`, `battmgr.jsn`, `cdspr.jsn`, `slpir.jsn`, `slpius.jsn` installed under `/lib/firmware/qcom/sm7475/xiaomi/marble/`
 - `SM8475-Xiaomi-Marble-tplg.bin` replaced with `SM7475-Xiaomi-Marble-tplg.bin` (compiled from `SM7475-Xiaomi-Marble.m4` + `audioreach-topology` commit `592149f12d1606ba905f4a70dfa4d436c3aac160`) installed to `/lib/firmware/qcom/sm8450/SM7475-Xiaomi-Marble-tplg.bin`
-- `voice.bin` fetched during `make build` from `Halhadus/marble-call-audio` commit `8016413cda4f8acf340754ce3d09251fa37e12da` (SHA512 verified) and installed to `/lib/firmware/qcom/sm7475/xiaomi/marble/voice.bin`
-- `firmware/hexagonfs/sm7475/` is now a real directory (was a symlink to `sm8475/`), with the nested `registry/registry/` flattened to `sm7475/Xiaomi/marble/sensors/registry/` and halhadus's `sensor-registry.py` included
+- `voice.bin` is fetched during the audio build from `Halhadus/marble-call-audio` commit `8016413cda4f8acf340754ce3d09251fa37e12da` and installed under `/usr/lib/firmware/qcom/sm7475/xiaomi/marble/`
+- The sensor registry is generated from the bundled [`sensor_configs/`](tweaks/sensor/sensor_configs/) inputs.
 
 ### Tweaks
 - `tweaks/audio/`: updated to halhadus's `HiFi.conf`, `VoiceCall.conf`, and `marble.conf` (installed as `/usr/share/alsa/ucm2/conf.d/sm8450/SM7475-Xiaomi-Marble.conf`)
@@ -24,27 +24,64 @@ Matching addons folder for Halhadus's `linux-xiaomi-marble` kernel (`sm7475`, 7.
 - `tweaks/sensor/`: updated `81-libssc-xiaomi-marble.rules` (`KERNEL=="fastrpc-sdsp"`, `SYSTEMD_WANTS+=hexagonrpcd-sdsp.service`) and `hexagonrpcd-sdsp-marble.conf` (`BindsTo`/`After=dev-fastrpc\x2dsdsp.device`)
 - `tweaks/display/`: updated `50-marble-display-on.sh` from halhadus's `50-display-on.sh`
 
-## Additional build dependencies
+## Dependencies
 
-In addition to the dependencies listed in `addons-marble/README.md`:
+### Build tools
 
-- **Arch Linux ARM**: `sudo pacman -S --needed m4 alsa-utils` (provides `m4` and `alsatplg` to compile `SM7475-Xiaomi-Marble-tplg.bin`)
-- The sensor build generates the registry from the sensor configs in the `firmware-xiaomi-marble` submodule, and installs it under `/usr/share/qcom/sm7475/Xiaomi/marble/sensors/registry`. It uses `sscregistrygen` from `PATH` if available; otherwise it downloads and verifies sensh source and builds the generator using the host's C compiler and JSON-C. On Arch, install these with `sudo pacman -S --needed gcc json-c`. Ensure the firmware submodule is initialized and its sensor data is installed separately. Uninstall leaves the registry in place to preserve any changes made after installation.
+- GNU Make, `/bin/sh`, GNU coreutils (`install`, `sha512sum`), GNU `grep`, and `sed`
+- C compiler (`cc` by default, e.g. GCC), binutils (`ar`, `strip`, `ranlib`), libc and Linux SCSI/UFS headers
+- `pkg-config` or `pkgconf`, Python 3
+- `curl`, `wget`, `tar`, `gzip`; `bzip2` (former preflight, not used directly)
+- `m4`, `alsatplg` (`alsa-utils` on Arch Linux ARM)
+- Meson >= 1.4.0, Ninja, `cmake` (dependency lookup)
+- `protoc` (Protobuf), `protoc-gen-c` (protobuf-c), `glib-compile-resources`
+- `g-ir-scanner` (optional introspection)
+- `sscregistrygen` (optional; otherwise built from source)
+- `ccache` (optional, e.g. `make -C tweaks/sensor build CC="ccache gcc"`)
+
+### Development libraries (`pkg-config`)
+
+- GLib >= 2.76: `glib-2.0`, `gio-2.0`, `gio-unix-2.0`, `gobject-2.0`
+- `gudev-1.0` >= 237
+- `polkit-gobject-1` >= 0.91
+- `qmi-glib` >= 1.33.4, `qrtr-glib`
+- `libprotobuf-c`
+- `gobject-introspection-1.0` (optional)
+- `json-c` (when building `sscregistrygen`)
+
+### Runtime and hardware
+
+- Matching Marble kernel and firmware, systemd, udev, system D-Bus, and `ldconfig` for live installs
+- Audio: ALSA UCM and `alsa-ucm-conf`, including WCD938x and Qualcomm LPASS profiles
+- Bluetooth: Bash, `btmgmt` (`bluez-utils` on Arch Linux ARM), and `hci0`
+- Sensors: SDSP FastRPC and Qualcomm sensor firmware
+- SIM policy: QRTR/QMI and `rmtfs.service`
+- USB switching: kernel role switch and device controller, util-linux (`flock`, `mount`, `mountpoint`, `findmnt`, `umount`), configfs, `libcomposite`, and kmod (`modprobe`)
+- USB launchers: polkit (`pkexec`)
+- USB MTP: `umtp-responder` (`umtprd`), FunctionFS (`usb_f_fs`), and `sudo` from the account sharing files
+- USB RNDIS: `iproute2` (`ip`), `dnsmasq`, and `usb_f_rndis`
+- Plasma tweaks: Plasma Mobile or KWin Wayland, `uclampset` (util-linux), `pgrep` (procps-ng), and kernel utilization clamping
+- Arch login repair: Bash, `pacman`, and `plasma-login-manager`
+- Early display: `mkinitfs` and a framebuffer with a `blank` control
+- Haptics: `qcom-spmi-haptics` and a consumer such as Feedbackd
+- Wi-Fi: NetworkManager
 
 ## Build and install
 
-All three upstream sources from `firmware-xiaomi-marble/APKBUILD` (`firmware-xiaomi-marble-1.tar.xz`, `voice.bin`, and `audioreach-topology`) have been downloaded, SHA512-verified, and staged in this directory:
-
-- `firmware/marble/` contains the exact upstream `qcom/sm7475/xiaomi/marble/` blobs (including `cdsp.*`) plus `voice.bin`.
-- `firmware/hexagonfs/sm7475/Xiaomi/marble/` contains the exact upstream `sensors/` and `socinfo/` files (with the flattened pre-generated `sensors/registry/`).
-- `firmware/generic/.work/audioreach-topology-592149f12d1606ba905f4a70dfa4d436c3aac160.tar.gz` is pre-staged so `make build` only needs `m4` and `alsatplg` to compile `SM7475-Xiaomi-Marble-tplg.bin`.
-
-Run on the phone (or inside its Arch Linux ARM chroot):
+Run on the phone or in its Arch Linux ARM chroot:
 
 ```sh
 make build
 sudo make install
 ```
 
-## Notes
-- `marble-sim2-off` from `device-xiaomi-marble` is not included here; add it separately if you need SIM slot 2 power-off handling.
+The sensor install supplies an SSC-enabled iio-sensor-proxy and refuses to overwrite a distro-installed copy when installing directly to the system. The generated registry is installed under `/usr/share/qcom/sm7475/Xiaomi/marble/sensors/registry` and is preserved on uninstall.
+
+To build either sensor stack without installing anything, run from the project root:
+
+```sh
+bash tweaks/sensor/build-hexagonrpc.sh
+bash tweaks/sensor/build-iio-sensor-proxy.sh
+```
+
+Both scripts fetch their own sources and leave the build output in `tweaks/sensor/.work/`. The iio-sensor-proxy script builds libssc first and links against it without installing it.
