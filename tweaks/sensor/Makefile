@@ -1,5 +1,5 @@
 DESTDIR ?=
-BUILDDIR := "$(CURDIR)/.build"
+BUILDDIR := $(CURDIR)/.build
 export BUILDDIR
 
 .PHONY: all clean build install uninstall
@@ -13,8 +13,8 @@ build:
 	@$(CURDIR)/build-hexagonrpc.sh
 	@$(CURDIR)/build-iio-sensor-proxy.sh
 
-install: build check-iio-sensor-proxy-conflict
-	cp -a --no-preserve=ownership tweaks/sensor/.work/stage/. /
+install:
+	cp -a --no-preserve=ownership "$(BUILDDIR)/stage/." "$(DESTDIR)/"
 	install -d "$(DESTDIR)/usr/lib/systemd/system/multi-user.target.wants"
 	ln -sfn "../hexagonrpcd-sdsp.service" "$(DESTDIR)/usr/lib/systemd/system/multi-user.target.wants/hexagonrpcd-sdsp.service"
 	install -Dm644 "$(CURDIR)/hexagonrpc.sysusers" "$(DESTDIR)/usr/lib/sysusers.d/hexagonrpc.conf"
@@ -24,7 +24,7 @@ install: build check-iio-sensor-proxy-conflict
 	install -Dm644 "$(CURDIR)/10-fastrpc.rules" "$(DESTDIR)/usr/lib/udev/rules.d/10-fastrpc.rules"
 	install -Dm644 "$(CURDIR)/81-libssc-xiaomi-marble.rules" "$(DESTDIR)/usr/lib/udev/rules.d/81-libssc-xiaomi-marble.rules"
 	install -Dm644 "$(CURDIR)/90-iio-sensor-proxy-ssc.rules" "$(DESTDIR)/usr/lib/udev/rules.d/90-iio-sensor-proxy-ssc.rules"
-	if grep -q '^ID=debian$' /etc/os-release; then \
+	if grep -q '^ID=debian$$' /etc/os-release; then \
 		install -Dm644 "$(CURDIR)/hexagonrpcd-sdsp-marble-debian.conf" "$(DESTDIR)/usr/lib/systemd/system/hexagonrpcd-sdsp.service.d/50-marble.conf"; \
 	else \
 		install -Dm644 "$(CURDIR)/hexagonrpcd-sdsp-marble.conf" "$(DESTDIR)/usr/lib/systemd/system/hexagonrpcd-sdsp.service.d/50-marble.conf"; \

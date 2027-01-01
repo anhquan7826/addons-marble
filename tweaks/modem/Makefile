@@ -17,6 +17,7 @@ install:
 	install -Dm755 "$(BUILDDIR)/marble-sim2-off" "$(DESTDIR)"/usr/libexec/marble-sim2-off
 	install -Dm644 "$(CURDIR)"/marble-sim2-off.service "$(DESTDIR)"/usr/lib/systemd/system/marble-sim2-off.service
 	install -Dm644 "$(CURDIR)"/80-marble-sim2-off.preset "$(DESTDIR)"/usr/lib/systemd/system-preset/80-marble-sim2-off.preset
+	install -d "$(DESTDIR)/etc/systemd/system/multi-user.target.wants"
 	ln -sfn "../marble-sim2-off.service" "$(DESTDIR)/usr/lib/systemd/system/multi-user.target.wants/marble-sim2-off.service"
 
 uninstall:

@@ -1,0 +1,395 @@
+// SPDX-License-Identifier: MIT
+/*
+ * On-demand libcamera bridge for marble. The loopback protocol follows
+ * bluseliu50's piano-camerad as integrated in yzddmr6/xiaomipad-8pro-mainline.
+ * Copyright (c) 2026 bluseliu50 and piano mainline contributors.
+ * See camera/COPYING for upstream revisions and the MIT notice.
+ */
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/videodev2.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdatomic.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/signalfd.h>
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
+#include <unistd.h>
+
+#include <gst/app/gstappsink.h>
+#include <gst/video/video.h>
+
+/* v4l2loopback 0.15.4 queues the current capture state in u.data[0..3]. */
+#define CLIENT_USAGE (V4L2_EVENT_PRIVATE_START + 0x08e00000 + 1)
+#define MAX_CAPTURE_WIDTH 1640
+#define MAX_CAPTURE_HEIGHT 1232
+#define MAX_FRAME_SIZE (MAX_CAPTURE_WIDTH * MAX_CAPTURE_HEIGHT * 2)
+
+static const struct camera_model {
+	const char *label;
+	const char *id;
+	const char *rotation;
+	unsigned int capture_width;
+	unsigned int capture_height;
+} cameras[] = {
+	{ "Marble Rear Ultrawide", "/base/soc@0/cci@ac15000/i2c-bus@0/camera@1a", "90l", 1640, 1232 },
+	{ "Marble Front", "/base/soc@0/cci@ac15000/i2c-bus@0/camera@10", "90l", 1640, 1232 },
+	{ "Marble Rear Macro", "/base/soc@0/cci@ac16000/i2c-bus@0/camera@37", "90l", 1280, 960 },
+	{ "Marble Rear Main", "/base/soc@0/cci@ac15000/i2c-bus@1/camera@10", "90r", 1640, 1232 },
+};
+
+struct camera {
+	const struct camera_model *model;
+	int fd;
+	GstElement *pipeline;
+	GstBus *bus;
+	atomic_bool received_frame;
+	uint8_t packed[MAX_FRAME_SIZE];
+};
+
+static int xioctl(int fd, unsigned long request, void *arg)
+{
+	int ret;
+	do {
+		ret = ioctl(fd, request, arg);
+	} while (ret < 0 && errno == EINTR);
+	return ret;
+}
+
+static bool publish(int fd, const uint8_t *frame, size_t frame_size)
+{
+	ssize_t n;
+
+	/* A write is one V4L2 frame. A remainder would become a second frame. */
+	do {
+		n = write(fd, frame, frame_size);
+	} while (n < 0 && errno == EINTR);
+	if (n == (ssize_t)frame_size)
+		return true;
+	if (n >= 0) {
+		fprintf(stderr, "Short V4L2 frame: %zd of %zu bytes", n, frame_size);
+		fputc(10, stderr);
+	} else {
+		perror("write V4L2 frame");
+	}
+	return false;
+}
+
+static bool publish_black(struct camera *cam)
+{
+	size_t frame_size = cam->model->capture_width * cam->model->capture_height * 2;
+
+	/* Studio-range YUYV: Y=16, Cb=Cr=128. */
+	for (size_t i = 0; i < frame_size; i += 2) {
+		cam->packed[i] = 16;
+		cam->packed[i + 1] = 128;
+	}
+	return publish(cam->fd, cam->packed, frame_size);
+}
+
+static bool setup_output(struct camera *cam)
+{
+	struct v4l2_capability cap = {0};
+	struct v4l2_format fmt = { .type = V4L2_BUF_TYPE_VIDEO_OUTPUT };
+	struct v4l2_pix_format *pix = &fmt.fmt.pix;
+	unsigned int width, height, row_size, frame_size;
+	struct v4l2_event_subscription sub = {
+		.type = CLIENT_USAGE, .flags = V4L2_EVENT_SUB_FL_SEND_INITIAL,
+	};
+
+	if (xioctl(cam->fd, VIDIOC_QUERYCAP, &cap) < 0) {
+		perror("VIDIOC_QUERYCAP");
+		return false;
+	}
+	if (!strcmp((const char *)cap.driver, "v4l2 loopback")) {
+		for (size_t i = 0; i < G_N_ELEMENTS(cameras); i++)
+			if (!strcmp((const char *)cap.card, cameras[i].label))
+				cam->model = &cameras[i];
+	}
+	if (!cam->model) {
+		fprintf(stderr, "Unrecognized camera output '%s' (%s)\n", cap.card, cap.driver);
+		return false;
+	}
+	width = cam->model->capture_height;
+	height = cam->model->capture_width;
+	row_size = width * 2;
+	frame_size = row_size * height;
+	pix->width = width;
+	pix->height = height;
+	pix->pixelformat = V4L2_PIX_FMT_YUYV;
+	pix->field = V4L2_FIELD_NONE;
+	pix->bytesperline = row_size;
+	pix->sizeimage = frame_size;
+	pix->colorspace = V4L2_COLORSPACE_SMPTE170M;
+	if (xioctl(cam->fd, VIDIOC_S_FMT, &fmt) < 0 ||
+	    xioctl(cam->fd, VIDIOC_G_FMT, &fmt) < 0) {
+		perror("configure V4L2 output");
+		return false;
+	}
+	if (pix->width != width || pix->height != height ||
+	    pix->pixelformat != V4L2_PIX_FMT_YUYV ||
+	    pix->bytesperline != row_size || pix->sizeimage != frame_size) {
+		fprintf(stderr, "%s did not accept tightly packed %ux%u YUYV",
+			cap.card, width, height);
+		fputc(10, stderr);
+		return false;
+	}
+	if (xioctl(cam->fd, VIDIOC_SUBSCRIBE_EVENT, &sub) < 0) {
+		perror("subscribe to v4l2loopback capture usage");
+		return false;
+	}
+	return publish_black(cam);
+}
+
+static void notify_device(int fd)
+{
+	struct stat st;
+	char path[96];
+	int event_fd;
+
+	if (fstat(fd, &st) < 0) {
+		perror("stat camera device");
+		return;
+	}
+	snprintf(path, sizeof(path), "/sys/dev/char/%u:%u/uevent",
+		 major(st.st_rdev), minor(st.st_rdev));
+	event_fd = open(path, O_WRONLY | O_CLOEXEC);
+	if (event_fd < 0 || write(event_fd, "change", 6) != 6)
+		perror("notify udev of capture capability");
+	if (event_fd >= 0)
+		close(event_fd);
+}
+
+static GstFlowReturn new_sample(GstAppSink *sink, gpointer data)
+{
+	struct camera *cam = data;
+	g_autoptr(GstSample) sample = gst_app_sink_pull_sample(sink);
+	GstVideoInfo info;
+	GstVideoMeta *meta;
+	GstBuffer *buffer;
+	GstMapInfo map;
+	gsize offset;
+	gint stride;
+	unsigned int width = cam->model->capture_height;
+	unsigned int height = cam->model->capture_width;
+	unsigned int row_size = width * 2;
+	unsigned int frame_size = row_size * height;
+	bool published = false;
+
+	if (!sample)
+		return GST_FLOW_EOS;
+	buffer = gst_sample_get_buffer(sample);
+	if (!buffer || !gst_video_info_from_caps(&info, gst_sample_get_caps(sample)) ||
+	    GST_VIDEO_INFO_FORMAT(&info) != GST_VIDEO_FORMAT_YUY2 ||
+	    info.width != (gint)width || info.height != (gint)height)
+		return GST_FLOW_NOT_NEGOTIATED;
+	if (GST_BUFFER_FLAG_IS_SET(buffer, GST_BUFFER_FLAG_CORRUPTED))
+		return GST_FLOW_OK;
+	meta = gst_buffer_get_video_meta(buffer);
+	offset = meta ? meta->offset[0] : info.offset[0];
+	stride = meta ? meta->stride[0] : info.stride[0];
+	if (!gst_buffer_map(buffer, &map, GST_MAP_READ))
+		return GST_FLOW_ERROR;
+	if (stride >= (gint)row_size && offset <= map.size &&
+	    (guint64)stride * (height - 1) + row_size <= map.size - offset) {
+		const uint8_t *frame = map.data + offset;
+		if ((unsigned int)stride != row_size) {
+			for (unsigned int y = 0; y < height; y++)
+				memcpy(cam->packed + y * row_size,
+				       frame + (gsize)y * stride, row_size);
+			frame = cam->packed;
+		}
+		published = publish(cam->fd, frame, frame_size);
+	} else {
+		fprintf(stderr, "Incomplete or unsupported YUY2 buffer layout\n");
+	}
+	gst_buffer_unmap(buffer, &map);
+	if (published)
+		atomic_store(&cam->received_frame, true);
+	return published ? GST_FLOW_OK : GST_FLOW_ERROR;
+}
+
+static bool start_camera(struct camera *cam)
+{
+	g_autoptr(GError) error = NULL;
+	g_autoptr(GstElement) source = NULL, sink = NULL;
+
+	/* Publish portrait pixels for clients that do not read sensor rotation. */
+	g_autofree char *description = g_strdup_printf(
+		"libcamerasrc name=sensor ! video/x-raw,width=%u,height=%u ! "
+		"videoflip video-direction=%s ! "
+		"videoconvert ! video/x-raw,format=YUY2,colorimetry=bt601 ! "
+		"appsink name=out emit-signals=true sync=false max-buffers=1 drop=true",
+		cam->model->capture_width, cam->model->capture_height,
+		cam->model->rotation);
+	cam->pipeline = gst_parse_launch(description, &error);
+	if (error || !cam->pipeline) {
+		fprintf(stderr, "Create camera pipeline: %s\n", error ? error->message : "failed");
+		return false;
+	}
+	source = gst_bin_get_by_name(GST_BIN(cam->pipeline), "sensor");
+	sink = gst_bin_get_by_name(GST_BIN(cam->pipeline), "out");
+	g_object_set(source, "camera-name", cam->model->id, NULL);
+	g_signal_connect(sink, "new-sample", G_CALLBACK(new_sample), cam);
+	cam->bus = gst_element_get_bus(cam->pipeline);
+	atomic_store(&cam->received_frame, false);
+	return gst_element_set_state(cam->pipeline, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE;
+}
+
+static bool bus_failed(struct camera *cam)
+{
+	g_autoptr(GstMessage) msg = NULL;
+
+	if (!cam->bus)
+		return false;
+	msg = gst_bus_pop_filtered(cam->bus, GST_MESSAGE_ERROR | GST_MESSAGE_EOS);
+	if (!msg)
+		return false;
+	if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_ERROR) {
+		g_autoptr(GError) error = NULL;
+		gst_message_parse_error(msg, &error, NULL);
+		fprintf(stderr, "%s: %s\n", cam->model->id, error->message);
+	} else {
+		fprintf(stderr, "%s: camera stream ended\n", cam->model->id);
+	}
+	return true;
+}
+
+static void stop_camera(struct camera *cam)
+{
+	if (cam->pipeline) {
+		/* Wait for the streaming callback before reusing the scratch frame. */
+		gst_element_set_state(cam->pipeline, GST_STATE_NULL);
+		gst_clear_object(&cam->pipeline);
+	}
+	gst_clear_object(&cam->bus);
+}
+
+static bool read_usage(int fd, bool *active)
+{
+	struct v4l2_event ev;
+
+	while (xioctl(fd, VIDIOC_DQEVENT, &ev) == 0) {
+		uint32_t count;
+		if (ev.type == CLIENT_USAGE) {
+			memcpy(&count, ev.u.data, sizeof(count));
+			*active = count != 0;
+		}
+	}
+	/* The V4L2 core returns ENOENT after the last queued event. */
+	if (errno == ENOENT || errno == EAGAIN)
+		return true;
+	perror("read v4l2loopback capture usage");
+	return false;
+}
+
+static int run(struct camera *cam, int signal_fd)
+{
+	bool active = false;
+	int backoff = 1;
+	gint64 wake = 0;
+
+	for (;;) {
+		GPollFD bus_fd = { .fd = -1 };
+		gint64 now = g_get_monotonic_time();
+		bool failed = false;
+
+		if (active && now >= wake) {
+			if (!cam->pipeline) {
+				failed = !start_camera(cam);
+				if (failed)
+					bus_failed(cam);
+			} else if (!atomic_exchange(&cam->received_frame, false)) {
+				fprintf(stderr, "%s: no complete frame in 10 seconds\n", cam->model->id);
+				failed = true;
+			} else {
+				backoff = 1;
+			}
+			wake = now + 10 * G_USEC_PER_SEC;
+		}
+		if (!failed)
+			failed = bus_failed(cam);
+		if (failed) {
+			stop_camera(cam);
+			wake = g_get_monotonic_time() + backoff * G_USEC_PER_SEC;
+			backoff = MIN(backoff * 2, 30);
+		}
+		if (cam->bus)
+			gst_bus_get_pollfd(cam->bus, &bus_fd);
+		struct pollfd fds[] = {
+			{ .fd = cam->fd, .events = POLLPRI },
+			{ .fd = signal_fd, .events = POLLIN },
+			{ .fd = bus_fd.fd, .events = POLLIN },
+		};
+		int timeout = active ? MAX(0, wake - g_get_monotonic_time() + 999) / 1000 : -1;
+		if (poll(fds, G_N_ELEMENTS(fds), timeout) < 0) {
+			if (errno == EINTR)
+				continue;
+			perror("poll camera");
+			return 1;
+		}
+		if (fds[1].revents)
+			return 0;
+		if (fds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) {
+			fprintf(stderr, "V4L2 output disconnected\n");
+			return 1;
+		}
+		if (fds[0].revents & POLLPRI) {
+			bool was_active = active;
+			if (!read_usage(cam->fd, &active))
+				return 1;
+			if (was_active && !active) {
+				stop_camera(cam);
+				if (!publish_black(cam))
+					return 1;
+				backoff = 1;
+			} else if (!was_active && active) {
+				wake = 0;
+			}
+		}
+	}
+}
+
+int main(int argc, char **argv)
+{
+	static struct camera cam;
+	sigset_t signals;
+	int result = 1;
+
+	if (argc != 2) {
+		fprintf(stderr, "Usage: %s /dev/videoN\n", argv[0]);
+		return 2;
+	}
+	sigemptyset(&signals);
+	sigaddset(&signals, SIGTERM);
+	sigaddset(&signals, SIGINT);
+	if (sigprocmask(SIG_BLOCK, &signals, NULL) < 0) {
+		perror("block termination signals");
+		return 1;
+	}
+	int signal_fd = signalfd(-1, &signals, SFD_CLOEXEC);
+	if (signal_fd < 0) {
+		perror("signalfd");
+		return 1;
+	}
+	gst_init(NULL, NULL);
+	cam.fd = open(argv[1], O_RDWR | O_CLOEXEC | O_NONBLOCK);
+	if (cam.fd < 0) {
+		perror(argv[1]);
+	} else {
+		if (setup_output(&cam)) {
+			notify_device(cam.fd);
+			result = run(&cam, signal_fd);
+			stop_camera(&cam);
+		}
+		close(cam.fd);
+	}
+	close(signal_fd);
+	return result;
+}

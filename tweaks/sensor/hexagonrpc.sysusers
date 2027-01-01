@@ -1,1 +1,2 @@
-u fastrpc - "FastRPC daemon" - /usr/bin/nologin
+g fastrpc -
+u fastrpc - "FastRPC" /var/lib/fastrpc /usr/bin/nologin

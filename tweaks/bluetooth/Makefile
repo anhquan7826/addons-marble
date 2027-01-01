@@ -25,7 +25,8 @@ install:
 	@echo "Installing bluetooth tweaks"
 	install -Dm755 "$(CURDIR)"/bt-set-public-addr.sh "$(DESTDIR)/usr/local/bin/bt-set-public-addr"
 	install -Dm644 "$(BUILDDIR)/bt-public-addr.service" "$(DESTDIR)/etc/systemd/system/bt-public-addr.service"
-	ln -sfn "../bt-public-addr.service" "$(DESTDIR)/usr/lib/systemd/system/multi-user.target.wants/bt-public-addr.service"
+	install -d "$(DESTDIR)/etc/systemd/system/multi-user.target.wants"
+	ln -sfn "../bt-public-addr.service" "$(DESTDIR)/etc/systemd/system/multi-user.target.wants/bt-public-addr.service"
 
 uninstall:
 	@echo "Uninstalling bluetooth tweaks"
